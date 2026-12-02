@@ -10,12 +10,6 @@ Format:
 https://<username>.github.io/<repo>/?room=<kode-ruang>
 ```
 
-Contoh:
-
-```
-https://budi.github.io/mqtt-chat-room/?room=ti4a
-```
-
 Catatan:
 
 - Jangan sertakan `mode=presenter` pada QR audiens — mode itu untuk layar presenter.
@@ -69,10 +63,3 @@ npx qrcode -o qr-ti4a.png -w 1024 "https://budi.github.io/mqtt-chat-room/?room=t
 3. Masuk dengan nama uji, kirim satu pesan, dan pastikan pesan tampil di tab presenter.
 4. Coba dari jaringan seluler, bukan hanya Wi-Fi yang sama, untuk memastikan halaman publik bisa diakses.
 
-## 4. Tips presentasi
-
-- Tampilkan QR ukuran besar di satu slide, minimal 6×6 cm di layar proyektor.
-- Sertakan URL dalam bentuk teks di bawah QR untuk yang gagal memindai.
-- Cetak QR di kertas A5 sebagai cadangan bila proyektor bermasalah.
-- Gunakan kontras hitam-putih; hindari QR dengan logo di tengah untuk URL panjang.
-- Siapkan satu QR cadangan untuk ruang lain bila ruang utama penuh atau topiknya bentrok dengan pengguna lain di broker publik.
