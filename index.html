@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0a0f1e">
+<title>MQTT Chat Room — Demo Kuliah</title>
+<style>
+  /* ===================== TEMA & DASAR ===================== */
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111a2c;
+    --surface-2: #1a2438;
+    --border: #27324b;
+    --text: #e9eefc;
+    --muted: #94a2c0;
+    --accent: #3b82f6;
+    --accent-ink: #ffffff;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --radius: 16px;
+    --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  }
+
+  body[data-tema="terang"] {
+    --bg: #eff4fb;
+    --surface: #ffffff;
+    --surface-2: #eaf0fa;
+    --border: #d5dfef;
+    --text: #0f172a;
+    --muted: #5a6b87;
+    --accent: #1d4ed8;
+    --accent-ink: #ffffff;
+    --ok: #047857;
+    --warn: #b45309;
+    --bad: #b91c1c;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 16px;
+    line-height: 1.4;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  code { font-family: var(--mono); font-size: .9em; }
+
+  [hidden] { display: none !important; }
+
+  /* ===================== HEADER ===================== */
+  .app-header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+  .brand__nama {
+    display: flex; align-items: center; gap: 9px;
+    font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .logo-dot {
+    flex: none; width: 11px; height: 11px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+
+  .brand__sub { font-size: .74rem; color: var(--muted); }
+
+  .header-aksi { display: flex; align-items: center; gap: 8px; flex: none; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--surface-2);
+    font-size: .78rem; font-weight: 600; white-space: nowrap;
+  }
+  .badge::before {
+    content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted);
+  }
+  .badge--ok::before { background: var(--ok); }
+  .badge--warn::before { background: var(--warn); animation: denyut 1.2s ease-in-out infinite; }
+  .badge--bad::before { background: var(--bad); }
+
+  @keyframes denyut { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) {
+    .badge--warn::before { animation: none; }
+    #chatLog { scroll-behavior: auto; }
+  }
+
+  /* ===================== BANNER ===================== */
+  .banner {
+    flex: none;
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 16px;
+    font-size: .78rem;
+    color: var(--text);
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .banner strong { color: var(--warn); }
+
+  /* ===================== TOMBOL & FORM ===================== */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 11px 18px;
+    border: 1px solid transparent; border-radius: 11px;
+    background: var(--accent); color: var(--accent-ink);
+    font-family: inherit; font-size: .92rem; font-weight: 600;
+    cursor: pointer;
+    transition: filter .15s ease, transform .05s ease;
+  }
+  .btn:hover:not(:disabled) { filter: brightness(1.1); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  .btn--ghost {
+    background: var(--surface-2); color: var(--text); border-color: var(--border);
+  }
+  .btn--kecil { padding: 7px 11px; font-size: .78rem; border-radius: 9px; }
+
+  input[type="text"], select {
+    width: 100%;
+    padding: 11px 13px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: .95rem;
+  }
+  input[type="text"]::placeholder { color: var(--muted); }
+  select { cursor: pointer; }
+
+  .field { display: flex; flex-direction: column; gap: 5px; font-size: .8rem; font-weight: 600; color: var(--muted); }
+  .field--cek { flex-direction: row; align-items: center; gap: 9px; font-size: .85rem; color: var(--text); }
+  .field--cek input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+  .bantuan { margin: 6px 0 0; font-size: .74rem; color: var(--muted); font-weight: 400; line-height: 1.5; }
+
+  /* ===================== LAYOUT ===================== */
+  main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+  .wrap {
+    width: 100%;
+    max-width: 980px;
+    margin: 0 auto;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ===================== LAYAR MASUK ===================== */
+  #layarMasuk {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    overflow-y: auto;
+  }
+
+  .kartu {
+    width: 100%;
+    max-width: 430px;
+    padding: 26px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: 0 24px 60px -30px rgba(0, 0, 0, .7);
+  }
+
+  .kartu h1 { margin: 0 0 6px; font-size: 1.35rem; letter-spacing: -.02em; }
+  .kartu p { margin: 0 0 18px; color: var(--muted); font-size: .88rem; line-height: 1.6; }
+
+  .info-ruang {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin: 0 0 18px; padding: 10px 12px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px;
+    font-size: .78rem; color: var(--muted);
+  }
+  .info-ruang strong { color: var(--text); }
+
+  .pesan-galat {
+    margin: 10px 0 0; font-size: .82rem; font-weight: 600; color: var(--bad);
+    min-height: 1.2em;
+  }
+
+  .catatan-mode {
+    margin: 14px 0 0; padding: 9px 12px;
+    border-left: 3px solid var(--accent);
+    background: var(--surface-2);
+    font-size: .78rem; color: var(--muted);
+    border-radius: 0 8px 8px 0;
+  }
+
+  /* ===================== PANEL (ACCORDION) ===================== */
+  .panel {
+    flex: none;
+    margin: 8px 12px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .panel summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 14px;
+    font-size: .84rem; font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+  }
+  .panel summary::-webkit-details-marker { display: none; }
+  .panel summary::after {
+    content: "▾"; color: var(--muted); font-size: .95rem;
+    transition: transform .18s ease;
+  }
+  .panel[open] summary::after { transform: rotate(180deg); }
+  .panel[open] summary { border-bottom: 1px solid var(--border); }
+
+  .panel__isi {
+    padding: 12px 14px 14px;
+    max-height: min(32vh, 260px);
+    overflow-y: auto;
+    font-size: .82rem;
+  }
+
+  .panel__isi + .panel__isi { border-top: 1px solid var(--border); }
+  .panel__isi h3 {
+    margin: 14px 0 8px; font-size: .74rem; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--muted);
+  }
+  .panel__isi h3:first-child { margin-top: 0; }
+  .panel__isi hr { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
+
+  .grid-dua { display: grid; grid-template-columns: 1fr; gap: 10px; }
+
+  /* Daftar info */
+  .info { display: grid; grid-template-columns: 1fr; gap: 7px; margin: 0; }
+  .info > div { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+  .info dt { color: var(--muted); flex: none; font-size: .78rem; }
+  .info dd {
+    margin: 0; font-family: var(--mono); font-size: .78rem;
+    text-align: right; overflow-wrap: anywhere;
+  }
+
+  /* Chip langganan */
+  .chip-list { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 6px 4px 9px;
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px;
+    font-family: var(--mono); font-size: .72rem;
+  }
+  .chip button {
+    border: 0; background: transparent; color: var(--muted);
+    font-size: .95rem; line-height: 1; cursor: pointer; padding: 2px 4px; border-radius: 50%;
+  }
+  .chip button:hover { color: var(--bad); }
+
+  /* Pesan mentah */
+  .raw { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .raw__item { border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; background: var(--surface-2); }
+  .raw__head { font-family: var(--mono); font-size: .7rem; color: var(--accent); overflow-wrap: anywhere; }
+  .raw__payload {
+    margin: 5px 0 0; font-family: var(--mono); font-size: .72rem;
+    white-space: pre-wrap; overflow-wrap: anywhere;
+    max-height: 90px; overflow-y: auto; color: var(--text);
+  }
+  .raw__kosong { color: var(--muted); font-size: .78rem; }
+
+  /* ===================== CHAT ===================== */
+  #layarChat { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+  .chat-bar {
+    flex: none;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 7px 16px;
+    font-size: .78rem; color: var(--muted);
+    border-bottom: 1px solid var(--border);
+  }
+  .chat-bar strong { color: var(--text); font-family: var(--mono); }
+
+  #chatLog {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    scroll-behavior: smooth;
+  }
+
+  .chat-kosong {
+    margin: auto;
+    text-align: center;
+    max-width: 320px;
+    color: var(--muted);
+    font-size: .88rem;
+    line-height: 1.7;
+  }
+
+  .msg {
+    display: flex; flex-direction: column; gap: 4px;
+    align-self: flex-start;
+    max-width: min(80%, 640px);
+  }
+  .msg--sendiri { align-self: flex-end; align-items: flex-end; }
+
+  .msg__meta {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 0 4px;
+    font-size: .72rem; color: var(--muted);
+  }
+  .msg__nama { font-weight: 700; color: var(--text); }
+
+  .msg__bubble {
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px 16px 16px 4px;
+    font-size: .95rem;
+    line-height: 1.45;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .msg--sendiri .msg__bubble {
+    background: var(--accent);
+    border-color: transparent;
+    color: var(--accent-ink);
+    border-radius: 16px 16px 4px 16px;
+  }
+
+  .tag {
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface-2);
+    font-size: .62rem; font-weight: 700;
+    letter-spacing: .05em; text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .sys {
+    align-self: center;
+    max-width: 92%;
+    padding: 5px 13px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: .78rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  /* ===================== KOMPOSER ===================== */
+  .composer {
+    flex: none;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+
+  .composer__dalam {
+    display: flex; align-items: center; gap: 8px;
+    width: 100%; max-width: 960px; margin: 0 auto;
+  }
+
+  .composer__input { flex: 1; min-width: 0; font-size: 1rem !important; padding: 12px 14px !important; }
+
+  .composer__info {
+    display: flex; justify-content: space-between; gap: 10px;
+    width: 100%; max-width: 960px; margin: 5px auto 0;
+    padding: 0 2px;
+    font-size: .7rem; color: var(--muted);
+  }
+
+  /* ===================== MODE PRESENTER ===================== */
+  body[data-mode="presenter"] { font-size: 18px; }
+
+  body[data-mode="presenter"][data-tema="gelap"] {
+    --bg: #04070f;
+    --surface: #0d1424;
+    --surface-2: #161f33;
+    --border: #33405c;
+    --text: #ffffff;
+    --muted: #c2cee3;
+  }
+
+  body[data-mode="presenter"] .brand__nama { font-size: 1.2rem; }
+  body[data-mode="presenter"] .brand__sub { font-size: .8rem; }
+  body[data-mode="presenter"] .badge { font-size: .84rem; padding: 6px 13px; }
+  body[data-mode="presenter"] .panel summary { font-size: .92rem; }
+  body[data-mode="presenter"] .panel__isi { font-size: .88rem; }
+  body[data-mode="presenter"] .msg__bubble { font-size: 1.12rem; padding: 12px 17px; }
+  body[data-mode="presenter"] .msg__meta { font-size: .78rem; }
+  body[data-mode="presenter"] .sys { font-size: .86rem; }
+  body[data-mode="presenter"] .composer__input { font-size: 1.08rem !important; }
+
+  /* ===================== RESPONSIF ===================== */
+  @media (max-width: 420px) {
+    .brand__sub { display: none; }
+    .app-header { padding: 9px 12px; }
+    .banner { padding: 7px 12px; font-size: .72rem; }
+    #chatLog { padding: 12px; }
+    .msg { max-width: 88%; }
+    .panel { margin: 6px 8px 0; }
+  }
+
+  @media (min-width: 720px) {
+    .grid-dua { grid-template-columns: 1fr 1fr; align-items: end; }
+    .info { grid-template-columns: 1fr 1fr; column-gap: 24px; }
+  }
+
+  @media (min-height: 760px) {
+    .panel__isi { max-height: 34vh; }
+  }
+</style>
+</head>
+<body data-mode="audiens" data-tema="gelap">
+
+  <header class="app-header">
+    <div class="brand">
+      <div class="brand__nama"><span class="logo-dot" aria-hidden="true"></span>MQTT Chat Room</div>
+      <div class="brand__sub">Demo publish / subscribe lewat broker publik</div>
+    </div>
+    <div class="header-aksi">
+      <span id="badgeStatus" class="badge" role="status" aria-live="polite">Belum terhubung</span>
+      <button id="btnTema" class="btn btn--ghost btn--kecil" type="button" aria-label="Ganti tema terang atau gelap">Tema</button>
+    </div>
+  </header>
+
+  <div class="banner">
+    <span aria-hidden="true">⚠</span>
+    <span><strong>Broker publik:</strong> jangan kirim data pribadi atau sensitif.</span>
+  </div>
+
+  <main>
+    <div class="wrap">
+
+      <!-- ================= LAYAR MASUK ================= -->
+      <section id="layarMasuk" aria-labelledby="judulMasuk">
+        <div class="kartu">
+          <h1 id="judulMasuk">Gabung ke ruang diskusi</h1>
+          <p>Masukkan nama panggilan. Pesan akan dikirim lewat broker MQTT publik dan diterima semua orang di ruang yang sama.</p>
+
+          <div class="info-ruang">
+            <span>Ruang: <strong id="labelRuangMasuk">demo</strong></span>
+            <span aria-hidden="true">·</span>
+            <span>Topik: <strong id="labelTopikMasuk">—</strong></span>
+          </div>
+
+          <form id="formMasuk" novalidate>
+            <label class="field" for="inputNama">
+              Nama panggilan (maks. 20 karakter)
+              <input id="inputNama" type="text" name="nama" maxlength="20" autocomplete="nickname" enterkeyhint="go" placeholder="Contoh: Budi" required>
+            </label>
+            <p id="galatNama" class="pesan-galat" role="alert"></p>
+            <button id="btnMasuk" class="btn" type="submit" style="width:100%; margin-top:6px;">Masuk</button>
+          </form>
+
+          <p id="catatanMode" class="catatan-mode" hidden></p>
+        </div>
+      </section>
+
+      <!-- ================= LAYAR CHAT ================= -->
+      <section id="layarChat" aria-label="Ruang chat" hidden>
+
+        <!-- Panel Info MQTT -->
+        <details class="panel" id="panelInfo">
+          <summary>Info MQTT</summary>
+          <div class="panel__isi">
+            <dl class="info">
+              <div><dt>Broker</dt><dd id="infoBroker">—</dd></div>
+              <div><dt>Topik aktif</dt><dd id="infoTopik">—</dd></div>
+              <div><dt>Client ID</dt><dd id="infoClientId">—</dd></div>
+              <div><dt>QoS</dt><dd id="infoQos">0</dd></div>
+              <div><dt>Terkirim</dt><dd id="infoKirim">0</dd></div>
+              <div><dt>Diterima</dt><dd id="infoTerima">0</dd></div>
+              <div><dt>Langganan tambahan</dt><dd id="infoLangganan">0</dd></div>
+              <div><dt>Status</dt><dd id="infoStatus">—</dd></div>
+            </dl>
+            <div class="bantuan" style="margin-top:10px;">
+              <button id="btnBrokerCadangan" class="btn btn--ghost btn--kecil" type="button">Pakai broker cadangan</button>
+            </div>
+          </div>
+        </details>
+
+        <!-- Panel Presenter -->
+        <details class="panel" id="panelPresenter">
+          <summary>Mode Presenter — QoS, Retain, Wildcard</summary>
+          <div class="panel__isi">
+            <div class="grid-dua">
+              <label class="field" for="selectQos">
+                QoS publish &amp; subscribe
+                <select id="selectQos">
+                  <option value="0">0 — At most once (bisa hilang)</option>
+                  <option value="1">1 — At least once (bisa duplikat)</option>
+                  <option value="2">2 — Exactly once (paling lambat)</option>
+                </select>
+              </label>
+              <label class="field--cek" for="cekRetain">
+                <input id="cekRetain" type="checkbox">
+                Retain pesan (disimpan broker)
+              </label>
+            </div>
+
+            <p class="bantuan">QoS dan Retain berlaku untuk semua publish dari perangkat ini. Retain membuat broker menyimpan pesan terakhir dan mengirimkannya ke klien baru.</p>
+
+            <p style="margin:8px 0 0;">
+              <button id="btnHapusRetained" class="btn btn--ghost btn--kecil" type="button">Hapus pesan retained di topik chat</button>
+            </p>
+
+            <hr>
+
+            <h3>Langganan topik tambahan</h3>
+            <form id="formLangganan">
+              <label class="field" for="inputLangganan">
+                Topik (boleh wildcard)
+                <input id="inputLangganan" type="text" placeholder="kelas-ti-sem4-demo/#" autocomplete="off" spellcheck="false">
+              </label>
+              <p class="bantuan">Wildcard: <code>+</code> satu level, <code>#</code> semua level di bawahnya.</p>
+              <p style="margin:8px 0 0; display:flex; gap:6px; flex-wrap:wrap;">
+                <button class="btn btn--kecil" type="submit">Berlangganan</button>
+                <button id="btnWildcard" class="btn btn--ghost btn--kecil" type="button">Wildcard #</button>
+              </p>
+            </form>
+            <ul id="daftarLangganan" class="chip-list"></ul>
+
+            <hr>
+
+            <h3>Publish ke topik custom</h3>
+            <form id="formPublish">
+              <label class="field" for="inputTopikPublish">
+                Topik
+                <input id="inputTopikPublish" type="text" autocomplete="off" spellcheck="false">
+              </label>
+              <label class="field" for="inputTeksCustom" style="margin-top:8px;">
+                Isi pesan (maks. 200 karakter)
+                <input id="inputTeksCustom" type="text" maxlength="200" autocomplete="off" placeholder="Payload mentah atau JSON">
+              </label>
+              <p style="margin:8px 0 0;">
+                <button id="btnPublish" class="btn btn--kecil" type="submit" disabled>Publish</button>
+              </p>
+              <p class="bantuan">Form ini hanya mengirim ke topik di atas. Kolom chat di bawah selalu mengirim ke topik chat utama.</p>
+            </form>
+          </div>
+        </details>
+
+        <!-- Panel Pesan Mentah -->
+        <details class="panel" id="panelMentah">
+          <summary>Pesan Mentah (topik, payload, QoS, retain)</summary>
+          <div class="panel__isi">
+            <ol id="logMentah" class="raw" aria-live="off">
+              <li class="raw__kosong">Belum ada pesan masuk.</li>
+            </ol>
+          </div>
+        </details>
+
+        <div class="chat-bar">
+          <span>Ruang <strong id="labelRuangChat">demo</strong> · publik</span>
+          <button id="btnBersihkan" class="btn btn--ghost btn--kecil" type="button">Bersihkan layar</button>
+        </div>
+
+        <div id="chatLog" aria-live="polite" aria-relevant="additions">
+          <p class="chat-kosong" id="chatKosong">Belum ada pesan di ruang ini.<br>Mulai percakapan — semua peserta akan melihatnya.</p>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Komposer sticky di bawah -->
+  <form id="formPesan" class="composer" hidden>
+    <div class="composer__dalam">
+      <label class="field" for="inputPesan" style="flex:1; min-width:0; gap:0;">
+        <span class="bantuan" style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0);">Tulis pesan</span>
+        <input id="inputPesan" class="composer__input" type="text" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Tulis pesan…">
+      </label>
+      <button id="btnKirim" class="btn" type="submit" disabled>Kirim</button>
+    </div>
+    <div class="composer__info">
+      <span id="hitungKarakter">0/200</span>
+      <span>Enter untuk kirim</span>
+    </div>
+  </form>
+
+  <!-- MQTT.js (versi dipin) -->
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    /* =====================================================================
+       1. KONFIGURASI
+       Ubah bagian ini untuk memakai broker atau prefix topik lain.
+       ===================================================================== */
+    var KONFIG = {
+      BROKER: 'wss://broker.hivemq.com:8884/mqtt',
+      BROKER_CADANGAN: 'wss://test.mosquitto.org:8081/mqtt',
+      PREFIX_TOPIK: 'kelas-ti-sem4',
+      ROOM_BAWAAN: 'demo',
+      QOS_BAWAAN: 0,
+      MAKS_PESAN_LAYAR: 50,
+      MAKS_TEKS: 200,
+      MAKS_NAMA: 20,
+      JEDA_RECONNECT: 3000
+    };
+
+    /* =====================================================================
+       2. PARAMETER URL & TURUNAN TOPIK
+       ?room=xxxx  -> memilih ruang
+       ?mode=presenter -> membuka panel kontrol & font lebih besar
+       ===================================================================== */
+    var params = new URLSearchParams(window.location.search);
+
+    var roomMentah = (params.get('room') || KONFIG.ROOM_BAWAAN).trim().toLowerCase();
+    var room = roomMentah.replace(/[^a-z0-9_-]/g, '').slice(0, 24) || KONFIG.ROOM_BAWAAN;
+    var modePresenter = params.get('mode') === 'presenter';
+
+    // Topik dasar MQTT: "<PREFIX>-<room>" lalu sub-topik "/chat".
+    var TOPIK_BASE = KONFIG.PREFIX_TOPIK + '-' + room;
+    var TOPIK_CHAT = TOPIK_BASE + '/chat';
+    var TOPIK_WILDCARD = TOPIK_BASE + '/#';
+
+    /* =====================================================================
+       3. STATE APLIKASI
+       ===================================================================== */
+    var state = {
+      client: null,
+      broker: KONFIG.BROKER,
+      clientId: buatClientId(),
+      nama: '',
+      qos: KONFIG.QOS_BAWAAN,
+      retain: false,
+      terhubung: false,
+      sudahBergabung: false,
+      terkirim: 0,
+      diterima: 0,
+      langgananTambahan: new Set(),
+      pesanSendiri: new Map(),   // penanda pesan yang kita publish sendiri
+      baruDilihat: new Map()     // dedupe kiriman ganda dari beberapa langganan
+    };
+
+    var mqttSiap = typeof window.mqtt !== 'undefined';
+
+    /* =====================================================================
+       4. HELPER UMUM
+       ===================================================================== */
+    function $(id) { return document.getElementById(id); }
+
+    function buatClientId() {
+      var alfabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
+      var acak = new Uint8Array(8);
+      if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(acak);
+      } else {
+        for (var k = 0; k < 8; k++) acak[k] = Math.floor(Math.random() * 256);
+      }
+      var hasil = '';
+      for (var i = 0; i < 8; i++) hasil += alfabet[acak[i] % alfabet.length];
+      return 'chat_' + hasil;
+    }
+
+    function batasiTeks(teks, maks) {
+      return teks.length > maks ? teks.slice(0, maks) : teks;
+    }
+
+    function formatJam(iso) {
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      try {
+        return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {
+        return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
+      }
+    }
+
+    function labelQos(qos) {
+      if (qos === 1) return '1 (at least once)';
+      if (qos === 2) return '2 (exactly once)';
+      return '0 (at most once)';
+    }
+
+    /* =====================================================================
+       5. STATUS KONEKSI (badge)
+       ===================================================================== */
+    var STATUS = {
+      idle:        { teks: 'Belum terhubung', kelas: 'badge' },
+      connecting:  { teks: 'Menghubungkan…', kelas: 'badge badge--warn' },
+      connected:   { teks: 'Terhubung', kelas: 'badge badge--ok' },
+      reconnecting:{ teks: 'Menyambung ulang…', kelas: 'badge badge--warn' },
+      disconnected:{ teks: 'Terputus', kelas: 'badge badge--bad' }
+    };
+
+    function setStatus(kunci) {
+      var s = STATUS[kunci] || STATUS.idle;
+      var badge = $('badgeStatus');
+      badge.textContent = s.teks;
+      badge.className = s.kelas;
+      $('infoStatus').textContent = s.teks;
+
+      var hidup = (kunci === 'connected');
+      state.terhubung = hidup;
+      $('btnKirim').disabled = !hidup;
+      $('btnPublish').disabled = !hidup;
+      $('btnHapusRetained').disabled = !hidup;
+      if (hidup) $('inputPesan').placeholder = 'Tulis pesan…';
+      else $('inputPesan').placeholder = 'Menunggu koneksi…';
+    }
+
+    /* =====================================================================
+       6. KONEKSI MQTT
+       - Client ID acak agar tiap peserta unik.
+       - Last Will disiapkan saat connect: bila koneksi putus paksa,
+         broker akan mem-publish "<nama> keluar" ke topik chat.
+       ===================================================================== */
+    function hubungkan(brokerUrl) {
+      if (!mqttSiap) {
+        tambahSistem('Pustaka MQTT.js gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.');
+        setStatus('disconnected');
+        return;
+      }
+
+      if (brokerUrl) state.broker = brokerUrl;
+
+      // Tutup klien lama bila ada (mode ganti broker / reconnect manual).
+      if (state.client) {
+        try {
+          state.client.removeAllListeners();
+          state.client.end(true); // paksa: socket ditutup, will bisa terkirim
+        } catch (e) { /* diabaikan */ }
+        state.client = null;
+      }
+
+      setStatus('connecting');
+      perbaruiInfo();
+
+      // Payload Last Will memakai format pesan yang sama + flag sistem.
+      var willPayload = JSON.stringify({
+        nama: state.nama,
+        teks: state.nama + ' keluar',
+        waktu: new Date().toISOString(),
+        sistem: true
+      });
+
+      var opsi = {
+        clientId: state.clientId,
+        clean: true,
+        keepalive: 30,
+        protocolVersion: 4,
+        reconnectPeriod: KONFIG.JEDA_RECONNECT,
+        connectTimeout: 12000,
+        will: {
+          topic: TOPIK_CHAT,
+          payload: willPayload,
+          qos: 1,
+          retain: false
+        }
+      };
+
+      var client;
+      try {
+        client = window.mqtt.connect(state.broker, opsi);
+      } catch (e) {
+        setStatus('disconnected');
+        tambahSistem('Tidak bisa membuat koneksi ke broker: ' + e.message);
+        return;
+      }
+      state.client = client;
+
+      client.on('connect', function () {
+        setStatus('connected');
+        perbaruiInfo();
+
+        // Subscribe ke topik chat. Ini inti publish/subscribe MQTT:
+        // klien hanya menerima pesan pada topik yang dilangganinya.
+        client.subscribe(TOPIK_CHAT, { qos: state.qos }, function (err) {
+          if (err) tambahSistem('Gagal berlangganan ' + TOPIK_CHAT + ': ' + err.message);
+        });
+
+        // Langganan tambahan (wildcard) dilanggani ulang setelah reconnect.
+        state.langgananTambahan.forEach(function (topik) {
+          client.subscribe(topik, { qos: state.qos }, function (err) {
+            if (err) tambahSistem('Gagal berlangganan ' + topik + ': ' + err.message);
+          });
+        });
+
+        // Pesan bergabung hanya dikirim sekali, bukan pada setiap reconnect.
+        if (!state.sudahBergabung) {
+          state.sudahBergabung = true;
+          kirimPesan(state.nama + ' bergabung', { sistem: true });
+        }
+      });
+
+      client.on('message', function (topik, payload, paket) {
+        terimaPesan(topik, payload, paket);
+      });
+
+      client.on('reconnect', function () { setStatus('reconnecting'); });
+
+      client.on('close', function () {
+        // Bila mqtt.js akan mencoba lagi, tampilkan status menyambung ulang.
+        if (!client.reconnecting) setStatus('disconnected');
+      });
+
+      client.on('offline', function () { setStatus('disconnected'); });
+
+      client.on('error', function (err) {
+        // Kesalahan jaringan tidak boleh menghentikan aplikasi.
+        console.warn('[MQTT] Kesalahan koneksi:', err && err.message ? err.message : err);
+        setStatus('disconnected');
+      });
+    }
+
+    /* =====================================================================
+       7. PUBLISH
+       Format payload: {"nama","teks","waktu"} (+ "sistem": true untuk
+       pesan sistem seperti bergabung/keluar).
+       ===================================================================== */
+    function kirimPesan(teks, opsi) {
+      opsi = opsi || {};
+      if (!state.client || !state.terhubung) return false;
+
+      var bersih = String(teks).replace(/\s+/g, ' ').trim();
+      if (!bersih) return false;
+      bersih = batasiTeks(bersih, KONFIG.MAKS_TEKS);
+
+      var topik = opsi.topik || TOPIK_CHAT;
+      var qos = state.qos;
+      var retain = (opsi.retain === undefined) ? state.retain : !!opsi.retain;
+      // Pesan sistem tidak pernah di-retain: kalau di-retain, broker akan
+      // menyimpan "<nama> bergabung" dan mengirimkannya ke semua pendatang baru.
+      if (opsi.sistem) retain = false;
+
+      var data = {
+        nama: state.nama,
+        teks: bersih,
+        waktu: new Date().toISOString()
+      };
+      if (opsi.sistem) data.sistem = true;
+
+      var payload = JSON.stringify(data);
+
+      // Catat agar pesan yang kembali dari broker dikenali sebagai milik sendiri.
+      state.pesanSendiri.set(topik + '|' + payload, Date.now());
+      bersihkanMap(state.pesanSendiri, 120000);
+
+      state.client.publish(topik, payload, { qos: qos, retain: retain }, function (err) {
+        if (err) tambahSistem('Publish gagal: ' + err.message);
+      });
+
+      state.terkirim += 1;
+      perbaruiInfo();
+      return true;
+    }
+
+    /* =====================================================================
+       8. MENERIMA PESAN
+       ===================================================================== */
+    function terimaPesan(topik, payloadBuffer, paket) {
+      var teksMentah = payloadBuffer.toString();
+      var qos = paket && typeof paket.qos === 'number' ? paket.qos : 0;
+      var retain = !!(paket && paket.retain);
+
+      state.diterima += 1;
+      perbaruiInfo();
+      tambahMentah(topik, teksMentah, qos, retain);
+
+      // Validasi payload: JSON salah format diabaikan, tidak boleh merusak UI.
+      var data = uraiPesan(teksMentah);
+      if (!data) return;
+
+      // Dedupe singkat: broker bisa mengirim pesan sama untuk beberapa
+      // langganan yang cocok (mis. "/chat" dan wildcard "/#").
+      var kunciDedupe = topik + '|' + teksMentah;
+      if (sudahDilihatBaru(kunciDedupe)) return;
+
+      // Deteksi pesan sendiri dengan mencocokkan payload yang kita publish.
+      var kunciSendiri = topik + '|' + teksMentah;
+      var sendiri = false;
+      if (state.pesanSendiri.has(kunciSendiri)) {
+        state.pesanSendiri.delete(kunciSendiri);
+        sendiri = true;
+      }
+
+      if (data.sistem) {
+        tambahSistem(data.teks + ' · ' + formatJam(data.waktu));
+      } else {
+        tambahPesan(data, sendiri, retain);
+      }
+    }
+
+    function uraiPesan(teks) {
+      var data;
+      try {
+        data = JSON.parse(teks);
+      } catch (e) {
+        return null; // payload bukan JSON -> abaikan
+      }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+      if (typeof data.nama !== 'string' || typeof data.teks !== 'string' || typeof data.waktu !== 'string') return null;
+
+      var nama = batasiTeks(data.nama.trim(), KONFIG.MAKS_NAMA) || 'Anonim';
+      var isi = batasiTeks(data.teks.trim(), KONFIG.MAKS_TEKS);
+      if (!isi) return null;
+
+      return {
+        nama: nama,
+        teks: isi,
+        waktu: data.waktu,
+        sistem: data.sistem === true
+      };
+    }
+
+    function sudahDilihatBaru(kunci) {
+      var sekarang = Date.now();
+      var sebelumnya = state.baruDilihat.get(kunci);
+      state.baruDilihat.set(kunci, sekarang);
+      bersihkanMap(state.baruDilihat, 5000);
+      return sebelumnya !== undefined && (sekarang - sebelumnya) < 1200;
+    }
+
+    function bersihkanMap(map, umurMs) {
+      if (map.size < 200) return;
+      var batas = Date.now() - umurMs;
+      map.forEach(function (waktu, kunci) {
+        if (waktu < batas) map.delete(kunci);
+      });
+    }
+
+    /* =====================================================================
+       9. RENDER
+       Semua teks masuk memakai textContent (bukan innerHTML) -> aman dari XSS.
+       ===================================================================== */
+    var chatLog = null;
+
+    function tambahPesan(data, sendiri, retain) {
+      if (!chatLog) return;
+      $('chatKosong').hidden = true;
+
+      var artikel = document.createElement('article');
+      artikel.className = 'msg ' + (sendiri ? 'msg--sendiri' : 'msg--lain');
+
+      var meta = document.createElement('div');
+      meta.className = 'msg__meta';
+
+      var nama = document.createElement('span');
+      nama.className = 'msg__nama';
+      nama.textContent = sendiri ? 'Anda' : data.nama;
+
+      var jam = document.createElement('span');
+      jam.textContent = formatJam(data.waktu);
+
+      meta.appendChild(nama);
+      meta.appendChild(jam);
+
+      if (retain) {
+        var tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = 'retained';
+        meta.appendChild(tag);
+      }
+
+      var bubble = document.createElement('div');
+      bubble.className = 'msg__bubble';
+      bubble.textContent = data.teks; // teks apa adanya, tidak dieksekusi
+
+      artikel.appendChild(meta);
+      artikel.appendChild(bubble);
+      chatLog.appendChild(artikel);
+
+      // Simpan maksimal 50 pesan terakhir di layar.
+      var pesanDiLayar = chatLog.querySelectorAll('.msg');
+      if (pesanDiLayar.length > KONFIG.MAKS_PESAN_LAYAR) {
+        pesanDiLayar[0].remove();
+      }
+
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function tambahSistem(teks) {
+      if (!chatLog) return;
+      $('chatKosong').hidden = true;
+
+      var el = document.createElement('div');
+      el.className = 'sys';
+      el.textContent = teks;
+      chatLog.appendChild(el);
+
+      var pesanDiLayar = chatLog.querySelectorAll('.msg');
+      if (pesanDiLayar.length > KONFIG.MAKS_PESAN_LAYAR) {
+        pesanDiLayar[0].remove();
+      }
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    function tambahMentah(topik, payload, qos, retain) {
+      var log = $('logMentah');
+      var kosong = log.querySelector('.raw__kosong');
+      if (kosong) kosong.remove();
+
+      var li = document.createElement('li');
+      li.className = 'raw__item';
+
+      var head = document.createElement('div');
+      head.className = 'raw__head';
+      head.textContent = topik + ' · QoS ' + qos + (retain ? ' · RETAIN' : '');
+
+      var isi = document.createElement('pre');
+      isi.className = 'raw__payload';
+      isi.textContent = payload;
+
+      li.appendChild(head);
+      li.appendChild(isi);
+      log.appendChild(li);
+
+      while (log.children.length > 100) log.firstElementChild.remove();
+
+      var panel = $('panelMentah');
+      if (panel.open) $('panelMentah').querySelector('.panel__isi').scrollTop = 999999;
+    }
+
+    function perbaruiInfo() {
+      $('infoBroker').textContent = state.broker;
+      $('infoTopik').textContent = TOPIK_CHAT;
+      $('infoClientId').textContent = state.clientId;
+      $('infoQos').textContent = labelQos(state.qos);
+      $('infoKirim').textContent = String(state.terkirim);
+      $('infoTerima').textContent = String(state.diterima);
+      $('infoLangganan').textContent = String(state.langgananTambahan.size);
+    }
+
+    function gambarLangganan() {
+      var daftar = $('daftarLangganan');
+      daftar.textContent = '';
+
+      if (state.langgananTambahan.size === 0) {
+        var kosong = document.createElement('li');
+        kosong.className = 'raw__kosong';
+        kosong.style.listStyle = 'none';
+        kosong.textContent = 'Belum ada langganan tambahan.';
+        daftar.appendChild(kosong);
+        return;
+      }
+
+      state.langgananTambahan.forEach(function (topik) {
+        var li = document.createElement('li');
+        li.className = 'chip';
+
+        var span = document.createElement('span');
+        span.textContent = topik;
+
+        var tombol = document.createElement('button');
+        tombol.type = 'button';
+        tombol.textContent = '×';
+        tombol.setAttribute('aria-label', 'Berhenti berlangganan ' + topik);
+        tombol.addEventListener('click', function () { berhentiLangganan(topik); });
+
+        li.appendChild(span);
+        li.appendChild(tombol);
+        daftar.appendChild(li);
+      });
+    }
+
+    /* =====================================================================
+       10. LANGGANAN (subscribe) — termasuk wildcard
+       ===================================================================== */
+    function berlangganan(topik) {
+      var bersih = String(topik).trim();
+      if (!bersih) return;
+
+      if (!state.client || !state.terhubung) {
+        tambahSistem('Belum terhubung ke broker. Langganan akan dicoba saat koneksi pulih.');
+        state.langgananTambahan.add(bersih);
+        gambarLangganan();
+        perbaruiInfo();
+        return;
+      }
+
+      state.client.subscribe(bersih, { qos: state.qos }, function (err, granted) {
+        if (err) {
+          tambahSistem('Gagal berlangganan ' + bersih + ': ' + err.message);
+          return;
+        }
+        var qosDiberikan = granted && granted[0] ? granted[0].qos : state.qos;
+        state.langgananTambahan.add(bersih);
+        gambarLangganan();
+        perbaruiInfo();
+        tambahSistem('Berlangganan "' + bersih + '" (QoS ' + qosDiberikan + ')');
+      });
+    }
+
+    function berhentiLangganan(topik) {
+      if (state.client && state.terhubung) {
+        state.client.unsubscribe(topik, function () { /* diabaikan */ });
+      }
+      state.langgananTambahan.delete(topik);
+      gambarLangganan();
+      perbaruiInfo();
+    }
+
+    function langgananUlangSemua() {
+      if (!state.client || !state.terhubung) return;
+      state.client.subscribe(TOPIK_CHAT, { qos: state.qos });
+      state.langgananTambahan.forEach(function (topik) {
+        state.client.subscribe(topik, { qos: state.qos });
+      });
+      perbaruiInfo();
+    }
+
+    /* =====================================================================
+       11. EVENT UI
+       ===================================================================== */
+    function pasangEvent() {
+      // --- Tema terang / gelap ---
+      $('btnTema').addEventListener('click', function () {
+        var baru = document.body.dataset.tema === 'gelap' ? 'terang' : 'gelap';
+        document.body.dataset.tema = baru;
+        $('btnTema').textContent = baru === 'gelap' ? 'Tema terang' : 'Tema gelap';
+      });
+
+      // --- Form masuk ---
+      $('formMasuk').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var nama = $('inputNama').value.trim().replace(/\s+/g, ' ');
+
+        if (nama.length < 1) {
+          $('galatNama').textContent = 'Nama tidak boleh kosong.';
+          $('inputNama').focus();
+          return;
+        }
+        if (nama.length > KONFIG.MAKS_NAMA) {
+          $('galatNama').textContent = 'Nama maksimal ' + KONFIG.MAKS_NAMA + ' karakter.';
+          return;
+        }
+
+        $('galatNama').textContent = '';
+        state.nama = nama;
+
+        $('layarMasuk').hidden = true;
+        $('layarChat').hidden = false;
+        $('formPesan').hidden = false;
+        $('inputPesan').focus();
+
+        hubungkan(KONFIG.BROKER);
+      });
+
+      // --- Kirim pesan chat ---
+      $('formPesan').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var input = $('inputPesan');
+        var teks = input.value.trim();
+        if (!teks) return;
+
+        if (!kirimPesan(teks)) {
+          tambahSistem('Pesan belum terkirim: koneksi ke broker belum siap.');
+          return;
+        }
+        input.value = '';
+        $('hitungKarakter').textContent = '0/' + KONFIG.MAKS_TEKS;
+        input.focus();
+      });
+
+      $('inputPesan').addEventListener('input', function () {
+        $('hitungKarakter').textContent = this.value.length + '/' + KONFIG.MAKS_TEKS;
+      });
+
+      // --- Bersihkan layar (tampilan lokal saja) ---
+      $('btnBersihkan').addEventListener('click', function () {
+        chatLog.querySelectorAll('.msg, .sys').forEach(function (el) { el.remove(); });
+        $('chatKosong').hidden = false;
+      });
+
+      // --- Presenter: QoS ---
+      $('selectQos').addEventListener('change', function () {
+        state.qos = Number(this.value);
+        perbaruiInfo();
+        langgananUlangSemua();
+        tambahSistem('QoS diubah ke ' + state.qos + ' (publish & subscribe).');
+      });
+
+      // --- Presenter: Retain ---
+      $('cekRetain').addEventListener('change', function () {
+        state.retain = this.checked;
+        tambahSistem('Retain ' + (state.retain ? 'aktif: broker menyimpan pesan terakhir.' : 'nonaktif.'));
+      });
+
+      // --- Presenter: hapus retained ---
+      $('btnHapusRetained').addEventListener('click', function () {
+        if (!state.client || !state.terhubung) return;
+        // Payload kosong + retain true = menghapus pesan retained di broker.
+        state.client.publish(TOPIK_CHAT, '', { qos: 1, retain: true }, function (err) {
+          if (err) tambahSistem('Gagal menghapus retained: ' + err.message);
+          else tambahSistem('Pesan retained di ' + TOPIK_CHAT + ' dihapus (payload kosong + retain).');
+        });
+      });
+
+      // --- Presenter: langganan topik tambahan ---
+      $('formLangganan').addEventListener('submit', function (e) {
+        e.preventDefault();
+        berlangganan($('inputLangganan').value);
+      });
+
+      $('btnWildcard').addEventListener('click', function () {
+        $('inputLangganan').value = TOPIK_WILDCARD;
+        berlangganan(TOPIK_WILDCARD);
+      });
+
+      // --- Presenter: publish ke topik custom ---
+      $('formPublish').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var topik = $('inputTopikPublish').value.trim();
+        var teks = $('inputTeksCustom').value.trim();
+
+        if (!topik) {
+          tambahSistem('Topik publish tidak boleh kosong.');
+          return;
+        }
+        if (!teks) return;
+
+        if (kirimPesan(teks, { topik: topik })) {
+          $('inputTeksCustom').value = '';
+          tambahSistem('Publish ke "' + topik + '" (QoS ' + state.qos + (state.retain ? ', retain' : '') + ').');
+        }
+      });
+
+      // --- Ganti broker cadangan ---
+      $('btnBrokerCadangan').addEventListener('click', function () {
+        var tujuan = state.broker === KONFIG.BROKER ? KONFIG.BROKER_CADANGAN : KONFIG.BROKER;
+        tambahSistem('Berpindah broker ke ' + tujuan);
+        hubungkan(tujuan);
+      });
+
+      // --- Tutup paksa: kirim will dengan menutup socket tanpa DISCONNECT ---
+      window.addEventListener('pagehide', function () {
+        if (state.client) {
+          try { state.client.end(true); } catch (e) { /* diabaikan */ }
+        }
+      });
+    }
+
+    /* =====================================================================
+       12. INISIALISASI
+       ===================================================================== */
+    function init() {
+      chatLog = $('chatLog');
+
+      document.body.dataset.mode = modePresenter ? 'presenter' : 'audiens';
+      document.body.dataset.tema = 'gelap';
+
+      // Isi topik & ruang pada teks statis.
+      $('labelRuangMasuk').textContent = room;
+      $('labelRuangChat').textContent = room;
+      $('labelTopikMasuk').textContent = TOPIK_CHAT;
+      $('inputLangganan').placeholder = TOPIK_WILDCARD;
+      $('inputTopikPublish').value = TOPIK_CHAT;
+      $('btnWildcard').textContent = 'Langganan wildcard ' + TOPIK_WILDCARD;
+
+      if (modePresenter) {
+        $('catatanMode').hidden = false;
+        $('catatanMode').textContent = 'Mode presenter aktif: panel kontrol terbuka, font lebih besar, dan kontrol QoS/retain/wildcard tersedia.';
+        ['panelInfo', 'panelPresenter', 'panelMentah'].forEach(function (id) {
+          $(id).open = true;
+        });
+      }
+
+      // Langganan tambahan yang sudah ditambahkan sebelum koneksi.
+      gambarLangganan();
+      perbaruiInfo();
+      setStatus('idle');
+      pasangEvent();
+
+      if (!mqttSiap) {
+        $('galatNama').textContent = 'Pustaka MQTT.js gagal dimuat. Periksa koneksi internet lalu muat ulang halaman.';
+        $('btnMasuk').disabled = true;
+      }
+
+      $('inputNama').focus();
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>
